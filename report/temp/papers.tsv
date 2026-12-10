@@ -1,0 +1,39 @@
+key	arxiv_id	topic	title
+vaswani2017attention	1706.03762	architecture	Attention Is All You Need
+shazeer2019mqa	1911.02150	architecture	Fast Transformer Decoding: One Write-Head is All You Need
+ainslie2023gqa	2305.13245	architecture	GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints
+zhang2019rmsnorm	1910.07467	architecture	Root Mean Square Layer Normalization
+su2021roformer	2104.09864	architecture	RoFormer: Enhanced Transformer with Rotary Position Embedding
+shazeer2020glu	2002.05202	architecture	GLU Variants Improve Transformer
+qwen2025qwen3	2505.09388	architecture	Qwen3 Technical Report
+dao2022flashattention	2205.14135	kernels	FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness
+dao2023flashattention2	2307.08691	kernels	FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning
+hong2023flashdecodingpp	2311.01282	kernels	FlashDecoding++: Faster Large Language Model Inference on GPUs
+kwon2023vllm	2309.06180	serving	Efficient Memory Management for Large Language Model Serving with PagedAttention
+yu2022orca	USENIX-OSDI22	serving	Orca: A Distributed Serving System for Transformer-Based Generative Models
+agrawal2023sarathi	2308.16369	serving	Sarathi: Efficient LLM Inference by Piggybacking Decodes with Chunked Prefills
+zhong2024distserve	2401.09670	serving	DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving
+patel2023splitwise	2311.18677	serving	Splitwise: Efficient Generative LLM Inference Using Phase Splitting
+sheng2023flexgen	2303.06865	systems	FlexGen: High-Throughput Generative Inference of Large Language Models with a Single GPU
+aminabadi2022deepspeed	2207.00032	systems	DeepSpeed Inference: Enabling Efficient Inference of Transformer Models at Unprecedented Scale
+narayanan2019megatron	1909.08053	distributed	Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism
+li2023alpaserve	2302.11665	distributed	AlpaServe: Statistical Multiplexing with Model Parallelism for Deep Learning Serving
+leviathan2022speculative	2211.17192	speculative	Fast Inference from Transformers via Speculative Decoding
+chen2023accelerating	2302.01318	speculative	Accelerating Large Language Model Decoding with Speculative Sampling
+cai2024medusa	2401.10774	speculative	Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads
+li2024eagle	2401.15077	speculative	EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty
+fu2024lookahead	2402.02057	speculative	Break the Sequential Dependency of LLM Inference Using Lookahead Decoding
+frantar2022gptq	2210.17323	quantization	GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers
+lin2023awq	2306.00978	quantization	AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration
+xiao2022smoothquant	2211.10438	quantization	SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models
+dettmers2022llmint8	2208.07339	quantization	LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale
+liu2024kivi	2402.02750	kv-cache	KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache
+hooper2024kvquant	2401.18079	kv-cache	KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization
+zhang2023h2o	2306.14048	kv-cache	H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models
+xiao2023streamingllm	2309.17453	kv-cache	Efficient Streaming Language Models with Attention Sinks
+li2024snapkv	2404.14469	kv-cache	SnapKV: LLM Knows What You Are Looking for Before Generation
+reddi2019mlperf	1911.02549	benchmarking	MLPerf Inference Benchmark
+williams2008roofline	UCB-EECS-2008-134	benchmarking	Roofline: An Insightful Visual Performance Model for Multicore Architectures
+chen2023punica	2310.18547	serving	Punica: Multi-Tenant LoRA Serving
+sheng2023slora	2311.03285	serving	S-LoRA: Serving Thousands of Concurrent LoRA Adapters
+dao2024flashattention3	2407.08608	kernels	FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision

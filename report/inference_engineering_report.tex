@@ -1,0 +1,401 @@
+\documentclass[conference,11pt]{IEEEtran}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\project}{Infen}
+
+\title{Investigation Of CPU-based Inference Engines for Large Language Models in Edge Applications}
+
+\author{\IEEEauthorblockN{Aditya Kumar Dushad}
+\IEEEauthorblockA{USN: 1DS23ET006}
+\and
+\IEEEauthorblockN{Subham Kumar}
+\IEEEauthorblockA{USN: 1DS23ET114}
+\and
+\IEEEauthorblockN{V Ganesh Kumar}
+\IEEEauthorblockA{USN: 1DS23ET122}
+\and
+\IEEEauthorblockN{Chetan Umadi}
+\IEEEauthorblockA{Asst Professor}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Running a language model locally avoids dependence on a remote service, but
+places the cost of inference on a device with limited memory and processing
+capacity. This paper examines CPU inference for edge applications through a
+review of relevant research and the development of Infen, a Rust-based runtime
+for Qwen3-0.6B. The discussion concentrates on three practical concerns: the
+different costs of reading a prompt and generating a response, the memory needed
+for model weights and conversation history, and the trade-off between speed and
+numerical accuracy. Infen provides a working CPU baseline with scalar and
+parallel execution paths. Its current use of full-precision working buffers
+makes it useful for checking correctness, but limits its suitability for
+memory-constrained devices. A documented warmed run on an Intel Core i7-7700
+achieved a median generation rate of 7.94 tokens/s for a short prompt. This is
+an initial development measurement, not a comparison with established engines.
+CPU weight compression and sustained testing on edge devices remain necessary
+before drawing broader deployment conclusions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+large language models, CPU inference, edge computing, memory efficiency,
+quantization
+\end{IEEEkeywords}
+
+\section{Introduction}
+An edge application runs near the user or the source of its data, rather than
+relying entirely on a distant server. For language models, this can allow a
+device to continue operating without a reliable connection and can keep prompts
+on the device. Local execution does not, by itself, guarantee privacy or lower
+latency: the application still needs appropriate data handling, and a small CPU
+may respond more slowly than a remote accelerator. Nevertheless, CPU inference
+is worth investigating because a CPU is already available on many devices that
+do not have a suitable dedicated GPU.
+
+The main difficulty is not simply the number of calculations a language model
+performs. During response generation, large amounts of model data must be read
+for each new token. Memory capacity, memory bandwidth, and the way work is
+divided across CPU cores can therefore matter as much as arithmetic throughput.
+A model that fits in memory may still be too slow for an interactive application.
+
+This study uses \project, a Rust inference runtime for Qwen3-0.6B, as a practical
+starting point. The project now includes model loading, prompt processing,
+cached generation, and selectable CPU execution paths. The aim here is to
+examine which ideas from inference research are useful for that setting, rather
+than to reproduce a broad survey of distributed language-model serving.
+
+Three questions guide the investigation. What limits response speed when a
+single request runs on a CPU? Which memory-saving techniques are likely to help
+an edge device? How should improvements be tested without overlooking changes
+in the model's output? These questions keep the scope narrower than a general
+inference-system roadmap.
+
+\section{Scope of the Investigation}
+The starting literature collection contains 38 works covering model
+architecture, compression, attention, and inference systems. This paper focuses
+on the parts most relevant to local, single-request execution. The remaining
+source material is retained with the project, but not every paper needs to be
+discussed to explain the CPU problem.
+
+The review uses published studies to identify useful mechanisms, not to predict
+\project's performance. Results from different papers use different models,
+hardware, and workloads. A speedup measured on an accelerator cannot be applied
+directly to a laptop CPU, even when the underlying idea is relevant. We therefore
+separate published findings, documented project capabilities, and work that has
+not yet been evaluated.
+
+The target is one active generation session using Qwen3-0.6B. This is a manageable
+model for developing and testing an inference engine, but it does not represent
+every edge workload. Applications may need a different balance of model quality,
+response time, context length, and memory use. No task-specific quality or
+device-energy study is claimed here.
+
+\section{Where CPU Inference Spends Its Time}
+\subsection{Reading a prompt and generating a response}
+Transformer models process a prompt before generating a response one token at a
+time~\cite{vaswani2017attention}. These two stages are usually called
+\emph{prefill} and \emph{decode}. Prefill can process several prompt tokens
+together, giving the CPU more opportunities to reuse model data. Decode has less
+parallel work within a single request because the next token depends on the
+previous result.
+
+This distinction matters to users. A long prompt may produce a noticeable delay
+before the first output appears, even when subsequent tokens arrive quickly.
+Conversely, a short prompt can start promptly but still produce a response
+slowly. A single average tokens-per-second figure does not describe both cases.
+An evaluation should report prompt processing and response generation separately.
+
+The Roofline model provides a useful way to reason about the difference between
+calculation limits and memory-transfer limits~\cite{williams2008roofline}. In
+low-batch generation, repeatedly reading weights can restrict performance before
+the CPU reaches its peak arithmetic rate. This is a reason to investigate data
+layout and compression before assuming that more threads will solve the problem.
+
+\subsection{The cost of retaining context}
+An inference engine normally stores attention information from earlier tokens
+so that it does not need to recompute the entire conversation at each step.
+This stored information is the key--value, or KV, cache. It makes generation
+practical, but its memory use grows with the retained context.
+
+Qwen3 uses grouped-query attention, in which several query heads share stored
+keys and values~\cite{qwen2025qwen3,ainslie2023gqa}. This reduces cache storage
+compared with giving every query head its own copy. The related multi-query
+attention work identifies the same underlying issue: reducing repeated memory
+reads can improve generation efficiency~\cite{shazeer2019mqa}.
+
+For Qwen3-0.6B, the cache payload can be calculated from its 28 layers, eight KV
+heads, and head width of 128:
+\begin{equation}
+M_{\mathrm{KV}}(T)=2\times28\times8\times128\times b\times T,
+\end{equation}
+where $T$ is the number of stored tokens and $b$ is the bytes per stored value.
+At 2,048 tokens, this is 224~MiB with two-byte values or 448~MiB with four-byte
+values. These figures describe the cache payload alone; they exclude weights,
+temporary buffers, and other application memory.
+
+The calculation is particularly relevant to edge deployment. Increasing the
+context limit consumes memory even when the model itself is unchanged. A context
+budget should therefore be chosen alongside the model, rather than treated as
+a free application setting.
+
+\section{Approaches Relevant to Edge CPUs}
+\subsection{Parallel execution and memory access}
+The most direct CPU improvements are to reuse working buffers, avoid copying
+large arrays unnecessarily, and divide independent work among cores. These
+changes do not require changing the model's stored values. They are a useful
+first step because their effects can be compared with a simple reference path.
+
+Parallelism still has a cost. Creating work, coordinating workers, and sharing
+memory bandwidth can outweigh the benefit for small operations. More threads
+are therefore not always better. Prompt processing and one-token generation
+also need not favour the same arrangement of work.
+
+Research on FlashAttention shows why reducing intermediate memory traffic can
+matter more than reducing the number of arithmetic operations
+\cite{dao2022flashattention}. Its kernels were developed for GPUs, so their
+published performance is not a CPU result. The useful lesson for this project
+is narrower: avoid writing large temporary attention arrays when the result can
+be accumulated in smaller working buffers.
+
+Model operations such as normalization, rotary position encoding, and the gated
+feed-forward layer must still match the checkpoint
+\cite{zhang2019rmsnorm,su2021roformer,shazeer2020glu}. They are not optional
+features to remove for speed, and remain part of the correctness checks.
+
+\subsection{Weight compression}
+Quantization stores model values with fewer bits. For an edge CPU, its two
+potential benefits are a smaller resident model and less weight data to read
+during generation. The trade-off is additional reconstruction work and some
+loss of numerical precision.
+
+GPTQ and AWQ show that low-bit weight representations can retain useful model
+quality when the conversion method is chosen carefully
+\cite{frantar2022gptq,lin2023awq}. LLM.int8() and SmoothQuant address the
+difficulty of representing unusually large activation values
+\cite{dettmers2022llmint8,xiao2022smoothquant}. These studies also make clear
+that bit width alone is not enough to describe an implementation. Scaling,
+packing, and the available calculation kernels affect both speed and accuracy.
+
+For \project, a CPU weight-compression path remains an evaluation target rather
+than an established result. A straightforward eight-bit format would provide a
+useful first comparison before a four-bit path is considered. The important
+question is whether the complete application improves, not merely whether its
+checkpoint becomes smaller. A format that requires frequent temporary
+conversion may save storage without improving response time.
+
+\subsection{Reducing cache memory}
+Cache quantization and cache eviction solve different problems. Quantization
+keeps earlier positions but stores their values less precisely. Eviction removes
+some of those positions from the context available to attention. Treating both
+as interchangeable memory optimizations would hide a meaningful difference in
+model behaviour.
+
+KIVI and KVQuant investigate reduced-precision caches
+\cite{liu2024kivi,hooper2024kvquant}. StreamingLLM instead retains selected
+initial tokens and a recent window for streaming use
+\cite{xiao2023streamingllm}. Such approaches may help an application with a
+tight memory budget, but the appropriate test depends on the task. Short-answer
+generation does not establish that a method preserves information from a long
+conversation.
+
+The present CPU baseline retains an exact full-prefix cache in four-byte
+floating-point storage. That provides a clear reference for later comparisons.
+Reducing its precision is a more conservative next experiment than dropping
+context, although it still requires quality and latency measurements.
+
+\subsection{Why server results are not direct baselines}
+Systems such as vLLM improve memory use and throughput when many requests share
+an accelerator~\cite{kwon2023vllm}. Their scheduling and paged-cache mechanisms
+address a different operating point from one local request on a CPU. They are
+relevant background, but including their headline speedups would not help judge
+this project's edge suitability.
+
+The same caution applies to speculative decoding. Drafting several tokens and
+checking them together can reduce latency when verification is efficient
+\cite{leviathan2022speculative}. On a small CPU model, the extra work may consume
+the saving. Any such path should be compared with ordinary generation using the
+same prompt and output policy, rather than described as an automatic improvement.
+
+\section{The Infen CPU Baseline}
+\subsection{Current implementation}
+\project\ is no longer only a design proposal. The project documentation
+describes a working Qwen3-0.6B runtime with validated model loading, text
+tokenization, prompt processing, and cached response generation. A command-line
+interface exposes these functions for local experiments. Model weights can be
+shared while each generation session keeps its own conversation state.
+
+The CPU implementation offers three explicit execution choices. The scalar path
+is the reference. The threaded path uses a persistent worker pool while keeping
+the scalar summation order. The optimized path changes the accumulation strategy
+and processes prompt tokens in tiles. Keeping these choices visible makes it
+possible to compare an optimization against a simpler implementation instead
+of replacing the only available baseline.
+
+The checkpoint stores weights in BF16, but the CPU engine converts them to
+four-byte floating-point values. This favours straightforward numerical checks
+over compact storage. The documented weight payload is approximately
+2,273.75~MiB, before the KV cache, working buffers, and loading overhead are
+included. Together with the earlier cache calculation, this shows why even a
+0.6B model needs a meaningful memory budget in the current runtime.
+
+The cache is updated only after a model step succeeds. This prevents a failed
+step from advancing the visible conversation state. Working buffers are reused
+across steps to avoid repeated allocation during generation. These are practical
+foundations for comparing execution paths; they are not evidence of production
+readiness on their own.
+
+\subsection{CPU scope and remaining gaps}
+The project also documents an optional Vulkan backend and experimental packed
+weight formats. Those are separate from the CPU paths discussed here. In
+particular, the existence of GPU Q8 and Q4 storage does not establish support
+or performance for CPU quantization.
+
+Likewise, implementation coverage should not be confused with complete model
+validation. Full-checkpoint numerical parity is documented as an explicit
+developer check. Generated text can appear plausible despite a numerical error,
+so output samples alone are insufficient to certify the engine.
+
+\section{Documented CPU Measurements}
+The project's September 2026 development notes\footnote{Repository source:
+\path{docs/design/07-cpu-inference-performance-plan.md}.} include measurements on an
+Intel Core i7-7700 with four physical cores and eight logical CPUs. The runs used
+Rust 1.93.1 on Linux with the default release profile. They provide an initial
+view of CPU behaviour, not a cross-device edge benchmark.
+
+In a warmed five-trial run with eight worker threads, the prompt ``The capital
+of France is'' contained five tokens. The context limit was 64 tokens, and eight
+output tokens were requested. Median prompt-processing time was 434.2~ms.
+Generation after the first output token involved seven cached model steps; its
+median rate was 7.94~tokens/s, with trial rates between 7.36 and 8.34~tokens/s.
+The model was loaded once and one warmup session preceded the measured trials.
+
+Earlier matched command-line trials found a higher decode rate after replacing
+per-operation thread creation with persistent workers: 9.60 rather than
+5.19~tokens/s. However, those trials timed only three cached steps. They are a
+short diagnostic, not evidence of an equally large sustained gain. Their
+throughput should not be compared directly with the warmed seven-step result.
+
+The more aggressively optimized path did not consistently outperform the
+threaded baseline. In one documented 42-token prompt workload, median prefill
+time was about 6.17~s for the experimental path versus 3.112~s for the threaded
+path, while median decode rates were 6.56 and 7.45~tokens/s respectively. The
+notes do not give every workload setting for that comparison, so it is evidence
+against assuming an improvement, rather than a reproducible performance ranking.
+
+An independent checkpoint comparison covered 334,592 values across seven
+tensors. The largest optimized final-score discrepancy was approximately
+$6.27\times10^{-5}$, and the selected greedy token was unchanged. This is useful
+numerical evidence, but not a task-quality evaluation.
+
+These measurements precede the latest scheduling changes. No matched throughput
+result establishes their benefit, and the absence of a captured source revision
+limits reproducibility. Power state and memory bandwidth were not measured.
+The conservative conclusion is that the threaded baseline works and has
+documented performance; further optimization still needs matched testing.
+
+\section{Evaluation for an Edge Workload}
+\subsection{Correctness before speed}
+A useful reference comparison starts with the same checkpoint and prompt token
+IDs. The engine's intermediate results and final output scores can then be
+checked against an independent implementation. Comparing only the final prose
+makes it difficult to locate a discrepancy and may miss errors that do not
+change the highest-scoring token.
+
+The cached path should also agree with recomputing the same full prefix within
+declared numerical tolerances. This tests whether retaining earlier attention
+state changes the result unexpectedly. Tolerances should be stated separately
+for full-precision execution and compressed formats; they should not be relaxed
+after an optimization merely to make a failing comparison pass.
+
+\subsection{Measurements that describe the application}
+The benchmark should separate model loading, prompt processing, the first
+output token, and subsequent generation. Loading includes weight conversion,
+which matters to an application that starts the engine frequently. A warmed
+generation measurement answers a different question and should be labelled as
+such.
+
+Table~\ref{tab:evaluation} gives a compact set of measurements. This follows the
+broader principle of workload-specific reporting used in MLPerf, without
+claiming to be an MLPerf submission~\cite{reddi2019mlperf}.
+
+\begin{table}[t]
+\caption{Measurements for Local CPU Inference}
+\label{tab:evaluation}
+\centering
+\small
+\begin{tabular}{@{}p{0.34\columnwidth}p{0.58\columnwidth}@{}}
+\toprule
+Measurement & What it captures \\
+\midrule
+Load time and peak memory & Cost of preparing the model \\
+Prompt-processing time & Effect of prompt length \\
+Time to first token & Initial wait seen by the user \\
+Decode rate and latency & Speed and consistency of the response \\
+Memory at fixed context & Cost of retaining conversation history \\
+Output agreement or task quality & Effect of optimization or compression \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trials should use fixed tokenized prompts, output lengths, context limits, and
+thread counts. Short and longer prompts are both necessary, because an
+improvement to prompt processing may have little effect on response generation.
+Repeated warmed runs help separate a sustained improvement from startup noise.
+The report should record the CPU, available memory, software version, and power
+settings alongside the results.
+
+A comparison with an established CPU engine such as llama.cpp would be useful,
+but only under matched conditions. Model revision, weight precision, thread
+count, and timing boundaries all influence the result. Comparing \project's
+full-precision path with another engine's four-bit path can describe two
+deployment options; it cannot isolate the efficiency of their kernels.
+
+For a genuine edge assessment, memory and latency are not the only concerns.
+Sustained operation should eventually be checked for energy use and thermal
+slowdown. A brief desktop run cannot establish battery life or responsiveness
+on a small device. These measurements remain outside the evidence presented
+here.
+
+\section{Limitations and Next Steps}
+This investigation combines published research with the project's documented
+implementation status. It does not reproduce the reviewed papers' experiments
+or establish a ranking of CPU inference engines. The memory figures are payload
+calculations, not measurements of total process memory.
+
+Qwen3-0.6B is a single target model, and the current four-byte CPU representation
+is not a compact edge deployment. The findings should not be extended to larger
+models or low-memory devices without measurement. Task quality also needs its
+own evaluation; a small model's ability to generate text does not demonstrate
+that it is suitable for a particular application.
+
+The most useful next work is a matched CPU comparison, followed by an auditable
+weight-compression path. Cache compression can then be evaluated at context
+lengths that create a real memory constraint. Each experiment should report
+response time, memory, and output quality together. This sequence is more useful
+to the present study than expanding into distributed serving or listing every
+possible future backend.
+
+\section{Conclusion}
+CPU inference offers a practical route to local language-model execution, but
+its suitability depends on the workload and the device's memory budget. For a
+single request, repeated weight reads and the growing context cache are central
+costs. Parallel execution can help, while compression offers a way to reduce
+both capacity requirements and memory traffic; neither should be assumed to
+improve the application without testing.
+
+\project\ now provides a working CPU baseline for that investigation. Its
+selectable execution paths support controlled comparisons, while its current
+full-precision storage makes the remaining memory problem clear. The next step
+is to establish measured speed, memory use, and quality under matched edge-like
+workloads, not to claim benefits from unrelated accelerator benchmarks.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

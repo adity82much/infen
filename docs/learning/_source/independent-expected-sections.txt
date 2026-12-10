@@ -1,0 +1,44 @@
+02  Your learning map
+03  Training is learning; inference is applying
+04  What the inference-engineering domain includes
+05  Tensors: values, dimensions and layout
+06  The workhorse: matrix multiplication
+07  Text becomes tokens, not “understanding bytes”
+08  Checkpoints and the loading pipeline
+09  Inside a transformer block
+10  Attention, worked through with numbers
+11  Causality, position and attention heads
+12  Logits and the choice of the next token
+13  The complete generation loop
+14  Prefill and decode need different strategies
+15  KV caching: why old work can be reused
+16  Memory budgeting, with a real calculation
+17  CPU, GPU, RAM and VRAM
+18  Bottlenecks and the roofline idea
+19  How a GPU kernel actually runs
+20  Precision: storage is not arithmetic
+21  Data movement, queues and asynchronous work
+22  Reductions, tiling and fusion
+23  FlashAttention and online softmax
+24  Graphs, compilers and kernel libraries
+25  Benchmarking and profiling you can trust
+26  Quantization, one value at a time
+27  Choose a compression method by evidence
+28  Speculative decoding: guess, then verify
+29  Scaling beyond one device
+30  How to prove a runtime is correct
+31  Model quality is a separate engineering target
+32  Latency, throughput and user experience
+33  Queues and continuous batching
+34  Paged KV and memory allocation
+35  Prefix caching and conversation state
+36  From engine to API: streaming and failure
+37  Reliability, observability and deployment
+38  Safety, cost and a deployment checklist
+39  Your first four hands-on experiments
+40  Choose a stack for the question you are asking
+41  Where Infen fits into the bigger picture
+42  Videos and articles: start here, in order
+43  Next: optimization and systems engineering
+44  Reasoning models and test-time compute
+45  A compact glossary and your next milestone

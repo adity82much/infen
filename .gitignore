@@ -1,0 +1,26 @@
+/target/
+/checkpoints/
+
+.env
+.venv/
+venv/
+
+*.npy
+*.npz
+*.profraw
+flamegraph.svg
+perf.data*
+
+# credentials, caches, and local transfer metadata
+.env.*
+!.env.example
+*.pem
+*.key
+__pycache__/
+*.py[cod]
+/TRANSFER-NOTES.md
+
+# generated document previews and intermediate artifacts
+/docs/learning/_source/quality-check*/
+/docs/learning/_source/*-extracted-text.txt
+/docs/learning/_source/guide-before-expansion-*.docx

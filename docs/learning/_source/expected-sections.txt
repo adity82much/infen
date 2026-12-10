@@ -1,0 +1,31 @@
+02 How to use this guide
+03 What inference engineering actually is
+04 One request, end to end
+05 Tensors, shapes and matrix multiplication
+06 Inside a decoder-only transformer
+07 Attention, causal masking and position
+08 Tokens and chat templates are not optional
+09 Prefill and decode: two different workloads
+10 The KV cache: saved work, not learned memory
+11 Budget VRAM before choosing a model
+12 F32, FP16 and BF16: storage versus arithmetic
+13 Quantization: smaller weights, explicit trade-offs
+14 CPU and GPU: divide the work intelligently
+15 Vulkan compute without the graphics jargon
+16 Separate responsibilities before optimizing
+17 Sessions, scratch and transactional failure
+18 Latency, throughput and honest benchmarks
+19 Optimize bottlenecks, not buzzwords
+20 Speculative decoding: verify before accepting
+21 Correctness tests: prove each layer of trust
+22 Model quality is different from engine correctness
+23 When it fails: diagnose by boundary
+24 Builds, assets and reproducible experiments
+25 A local engine is not yet an inference server
+26 Queues, concurrency and admission control
+27 Security, privacy and observability
+28 From prototype to dependable deployment
+29 What your laptop and folder actually demonstrate
+30 A practical learning and presentation plan
+31 Ten questions you should now answer
+32 Cheat sheet and next reading

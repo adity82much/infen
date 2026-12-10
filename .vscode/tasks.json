@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Infen: Build GPU release",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\.cargo\\bin\\cargo.exe",
+      "args": ["build", "--locked", "--release", "--features", "vulkan", "--bins", "-j", "2"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$rustc"],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Infen: Chat on RTX 3050",
+      "dependsOn": "Infen: Build GPU release",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\tools\\run-gpu.ps1", "-Mode", "Chat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "focus": true, "panel": "dedicated" }
+    },
+    {
+      "label": "Infen: Benchmark RTX 3050",
+      "dependsOn": "Infen: Build GPU release",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\tools\\run-gpu.ps1", "-Mode", "Benchmark"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "focus": true, "panel": "dedicated" }
+    },
+    {
+      "label": "Infen: Test",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\.cargo\\bin\\cargo.exe",
+      "args": ["test", "--locked", "--release", "--all-targets", "--all-features", "-j", "2"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$rustc"],
+      "group": "test"
+    }
+  ]
+}

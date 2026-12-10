@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "checkpoint_manifest": "../../tools/reference/checkpoint-manifest.json",
+  "oracle": {
+    "implementation": "huggingface/tokenizers",
+    "version": "0.21.4",
+    "tokenizer_json_sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "add_special_tokens": false
+  },
+  "cases": [
+    {
+      "name": "ascii",
+      "text": "Hello, world!",
+      "ids": [9707, 11, 1879, 0]
+    },
+    {
+      "name": "contractions",
+      "text": "I'm sure we'll test Qwen's tokenizer.",
+      "ids": [40, 2776, 2704, 582, 3278, 1273, 1207, 16948, 594, 45958, 13]
+    },
+    {
+      "name": "whitespace",
+      "text": "  leading\tspaces\n\ntrailing  ",
+      "ids": [220, 6388, 1903, 27338, 271, 376, 14277, 256]
+    },
+    {
+      "name": "unicode",
+      "text": "café naïve Ελληνικά 中文 العربية",
+      "ids": [924, 58858, 94880, 586, 7851, 243, 33486, 33486, 41424, 33269, 29762, 67337, 74134, 72858, 16744, 129071]
+    },
+    {
+      "name": "emoji",
+      "text": "👩🏽‍💻🚀 family 👨‍👩‍👧‍👦",
+      "ids": [145233, 145375, 378, 235, 145851, 145836, 2997, 61804, 101, 378, 235, 145233, 378, 235, 145665, 378, 235, 145988]
+    },
+    {
+      "name": "combining_nfc",
+      "text": "é vs é; Å",
+      "ids": [963, 6165, 3958, 26, 79252]
+    },
+    {
+      "name": "special_tokens",
+      "text": "<|im_start|>user\nHello<|im_end|>\n",
+      "ids": [151644, 872, 198, 9707, 151645, 198]
+    },
+    {
+      "name": "code",
+      "text": "fn main() { println!(\"hi\"); }\n",
+      "ids": [8822, 1887, 368, 314, 13751, 17223, 6023, 5038, 456]
+    }
+  ]
+}

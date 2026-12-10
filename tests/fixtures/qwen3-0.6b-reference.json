@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "checkpoint_manifest": "../../tools/reference/checkpoint-manifest.json",
+  "reference": {
+    "transformers": "4.51.0",
+    "transformers_commit": "0720e206c6ba28887e4d60ef60a6a089f6c1cc76",
+    "torch_dtype": "float32",
+    "attention_implementation": "eager"
+  },
+  "fixture_policy": {
+    "chat_template": true,
+    "enable_thinking": false,
+    "save_dtype": "float32",
+    "byte_order": "little",
+    "tensor_layout": "C",
+    "absolute_tolerance": 0.0005,
+    "relative_tolerance": 0.0002,
+    "tolerance_basis": "Full-checkpoint f32 scalar reductions versus one-thread PyTorch eager BLAS; accumulation order differs.",
+    "boundary_absolute_tolerances": {
+      "embedding": 0.000001,
+      "layer_00_output": 0.00005,
+      "layer_14_output": 0.0005,
+      "layer_27_output": 0.002,
+      "final_norm": 0.001,
+      "final_token_logits": 0.0002
+    }
+  },
+  "cases": []
+}
