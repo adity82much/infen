@@ -62,6 +62,23 @@ not a cuda or tensor-core backend.
 
 ## setup on your system
 
+### let your coding ai handle setup
+
+open this repository in a coding assistant with terminal access and tell it:
+
+> read skill.md in this repository and set up infen on my machine. verify local
+> generation, then give me the command to launch the chat tui.
+
+the [ai setup skill](%53%4b%49%4c%4c.md) contains a self-contained workflow for
+prerequisites, verified model downloads, cpu/vulkan configuration, tests, and
+troubleshooting. if your assistant cannot access the repository, attach the
+linked file and provide your checkout location. without terminal access, it can
+guide you through the commands but cannot perform setup for you.
+
+automatic skill discovery depends on the assistant, so explicitly ask it to read
+the file. it should ask before installing system prerequisites or changing
+persistent environment settings. prefer manual setup? follow the steps below.
+
 ### 1. clone and verify rust
 
 ```sh
